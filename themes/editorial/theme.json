@@ -1,0 +1,29 @@
+{
+    "slug": "editorial",
+    "name": "Editorial Klasik",
+    "description": "Tema publikasi bersih dengan garis kepala editorial 2px, masthead asimetris, dan aksen teal ber kontras tinggi.",
+    "version": "1.0.0",
+    "author": "Jiro Web",
+    "supported_presets": ["blog", "madrasah", "portfolio", "toko"],
+    "default_for_presets": ["blog", "portfolio", "toko"],
+    "tokens": {
+        "light_bg": "#f8fafc",
+        "light_surface": "#ffffff",
+        "light_surface_subtle": "#f1f5f9",
+        "light_ink": "#0f172a",
+        "light_muted": "#475569",
+        "light_accent": "#0f766e",
+        "light_accent_ink": "#ffffff",
+        "dark_bg": "#0d131a",
+        "dark_surface": "#151e28",
+        "dark_surface_subtle": "#1c2734",
+        "dark_ink": "#f1f5f9",
+        "dark_muted": "#94a3b8",
+        "dark_accent": "#2dd4bf",
+        "dark_accent_ink": "#06221e",
+        "font_heading": "sans",
+        "font_body": "sans",
+        "radius": "balanced",
+        "container_width": "standard"
+    }
+}

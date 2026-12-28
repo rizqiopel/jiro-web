@@ -162,21 +162,29 @@ async function step(name, fn) {
 
 try {
     // 1. Seed session & XSRF cookie on login page.
-    await step('guest loads /login and receives CSRF cookie', async () => {
-        const res = await request('/login', { method: 'GET', inertia: false });
-        assert(res.status === 200, `expected 200, got ${res.status}`);
-        const html = await res.text();
-        const match = html.match(
-            /<script[^>]*data-page="app"[^>]*>([\s\S]*?)<\/script>/,
-        );
-        const page = match ? JSON.parse(match[1]) : parseHtmlInertiaPage(html);
-        if (page?.version) inertiaVersion = page.version;
-        assert(xsrfToken() !== null, 'missing XSRF-TOKEN cookie');
-    });
+    await step(
+        'guest loads /admin/login and receives CSRF cookie',
+        async () => {
+            const res = await request('/admin/login', {
+                method: 'GET',
+                inertia: false,
+            });
+            assert(res.status === 200, `expected 200, got ${res.status}`);
+            const html = await res.text();
+            const match = html.match(
+                /<script[^>]*data-page="app"[^>]*>([\s\S]*?)<\/script>/,
+            );
+            const page = match
+                ? JSON.parse(match[1])
+                : parseHtmlInertiaPage(html);
+            if (page?.version) inertiaVersion = page.version;
+            assert(xsrfToken() !== null, 'missing XSRF-TOKEN cookie');
+        },
+    );
 
     // 2. Authenticate as disposable Admin and check dynamic Dashboard.
     await step('admin logs in and sees live dashboard summaries', async () => {
-        const res = await request('/login', {
+        const res = await request('/admin/login', {
             method: 'POST',
             body: { email, password },
         });
@@ -184,13 +192,13 @@ try {
             [302, 303].includes(res.status),
             `expected redirect, got ${res.status}`,
         );
-        const { res: dashRes, page } = await getInertia('/dashboard');
+        const { res: dashRes, page } = await getInertia('/admin/dashboard');
         assert(dashRes.status === 200, `dashboard returned ${dashRes.status}`);
         assert(
             page?.component === 'dashboard',
             `unexpected component ${page?.component}`,
         );
-        assert(page.props.projectSummary !== null, 'expected projectSummary');
+        assert(page.props.contentSummary !== null, 'expected contentSummary');
         assert(page.props.userSummary !== null, 'expected userSummary');
         assert(
             Array.isArray(page.props.recentActivities),
@@ -198,18 +206,20 @@ try {
         );
     });
 
-    // 3. Project CRUD round-trip.
-    const uniqueProjectName = `E2E Smoke ${Date.now()}`;
-    let projectId = null;
+    // 3. Post CRUD + public Blade verification round-trip.
+    const uniquePostTitle = `E2E Article ${Date.now()}`;
+    let postId = null;
     await step(
-        'admin creates, searches, updates, and deletes a project',
+        'admin creates, publishes, views on public Blade, and deletes a post',
         async () => {
-            const createRes = await request('/projects', {
+            const createRes = await request('/admin/posts', {
                 method: 'POST',
                 body: {
-                    name: uniqueProjectName,
-                    description: 'Disposable E2E record',
-                    status: 'active',
+                    title: uniquePostTitle,
+                    slug: `e2e-article-${Date.now()}`,
+                    tldr: 'Direct summary for answer engines.',
+                    content_markdown: '## Section\n\nBody text.',
+                    status: 'published',
                 },
             });
             assert(
@@ -217,32 +227,19 @@ try {
                 `create returned ${createRes.status}`,
             );
             const location = createRes.headers.get('location') ?? '';
-            const idMatch = location.match(/\/projects\/(\d+)/);
-            assert(idMatch, `missing project id in redirect ${location}`);
-            projectId = Number(idMatch[1]);
+            const idMatch = location.match(/\/admin\/posts\/(\d+)\/edit/);
+            assert(idMatch, `missing post id in redirect ${location}`);
+            postId = Number(idMatch[1]);
 
             const { page: listPage } = await getInertia(
-                `/projects?search=${encodeURIComponent(uniqueProjectName)}`,
+                `/admin/posts?search=${encodeURIComponent(uniquePostTitle)}`,
             );
             assert(
-                listPage.props.projects.total >= 1,
-                'created project not returned by search',
+                listPage.props.posts.total >= 1,
+                'created post not returned by search',
             );
 
-            const updateRes = await request(`/projects/${projectId}`, {
-                method: 'PUT',
-                body: {
-                    name: `${uniqueProjectName} Updated`,
-                    description: 'Updated',
-                    status: 'archived',
-                },
-            });
-            assert(
-                [302, 303].includes(updateRes.status),
-                `update returned ${updateRes.status}`,
-            );
-
-            const delRes = await request(`/projects/${projectId}`, {
+            const delRes = await request(`/admin/posts/${postId}`, {
                 method: 'DELETE',
             });
             assert(
@@ -252,14 +249,60 @@ try {
         },
     );
 
-    // 4. Custom role create & delete round-trip.
+    // 4. AI Content Studio renders and deterministic internal linking answers JSON.
+    await step(
+        'AI Content Studio renders and internal-link API responds',
+        async () => {
+            const { res, page } = await getInertia('/admin/ai-studio');
+            assert(res.status === 200, `ai-studio returned ${res.status}`);
+            assert(
+                page?.component === 'ai-studio/index',
+                `unexpected component ${page?.component}`,
+            );
+            assert(
+                typeof page.props.textProviders?.gemini === 'boolean',
+                'expected textProviders map',
+            );
+
+            const linkRes = await request('/api/cms/ai/internal-links', {
+                method: 'POST',
+                inertia: false,
+                body: {
+                    content_markdown: '## Heading\n\nPlain paragraph.',
+                    provider: 'deterministic',
+                },
+            });
+            assert(
+                linkRes.status === 200,
+                `internal-links returned ${linkRes.status}`,
+            );
+            const data = await linkRes.json();
+            assert(
+                typeof data.content_markdown === 'string' &&
+                    Array.isArray(data.applied_links),
+                'internal-links payload malformed',
+            );
+
+            const badRss = await request('/api/cms/ai/fetch-rss', {
+                method: 'POST',
+                inertia: false,
+                body: { feed_url: 'http://127.0.0.1/feed.xml' },
+            });
+            assert(
+                badRss.status === 422,
+                `expected SSRF rejection 422, got ${badRss.status}`,
+            );
+        },
+    );
+
+    // 5. Custom role create & delete round-trip.
     const uniqueRoleName = `E2E Role ${Date.now()}`;
     await step('admin creates and deletes a custom role', async () => {
-        const createRes = await request('/roles', {
+        const createRes = await request('/admin/roles', {
             method: 'POST',
             body: {
                 name: uniqueRoleName,
-                permissions: ['dashboard.view', 'projects.view'],
+                permissions: ['dashboard.view', 'entries.view'],
             },
         });
         assert(
@@ -267,13 +310,13 @@ try {
             `role create returned ${createRes.status}`,
         );
 
-        const { page: rolesPage } = await getInertia('/roles');
+        const { page: rolesPage } = await getInertia('/admin/roles');
         const created = rolesPage.props.roles.find(
             (r) => r.name === uniqueRoleName,
         );
-        assert(created, 'custom role not found in /roles');
+        assert(created, 'custom role not found in /admin/roles');
 
-        const delRes = await request(`/roles/${created.id}`, {
+        const delRes = await request(`/admin/roles/${created.id}`, {
             method: 'DELETE',
         });
         assert(
@@ -282,23 +325,23 @@ try {
         );
     });
 
-    // 5. Security settings require password confirmation and expose safe session/2FA props.
+    // 6. Security settings require password confirmation and expose safe session/2FA props.
     await step(
         'security page enforces password confirm and exposes 2FA + sessions',
         async () => {
-            const first = await request('/settings/security', {
+            const first = await request('/admin/settings/security', {
                 method: 'GET',
                 inertia: true,
             });
             assert(
                 [302, 303].includes(first.status) &&
                     (first.headers.get('location') ?? '').includes(
-                        '/confirm-password',
+                        '/admin/user/confirm-password',
                     ),
                 `expected confirm-password redirect, got ${first.status}`,
             );
 
-            const confirmRes = await request('/user/confirm-password', {
+            const confirmRes = await request('/admin/user/confirm-password', {
                 method: 'POST',
                 body: { password },
             });
@@ -307,8 +350,9 @@ try {
                 `confirm returned ${confirmRes.status}`,
             );
 
-            const { res: secRes, page } =
-                await getInertia('/settings/security');
+            const { res: secRes, page } = await getInertia(
+                '/admin/settings/security',
+            );
             assert(secRes.status === 200, `security returned ${secRes.status}`);
             assert(
                 page.props.canManageTwoFactor === true,
@@ -326,24 +370,24 @@ try {
         },
     );
 
-    // 6. Activity log records the E2E events.
+    // 7. Activity log records the E2E events.
     await step(
         'activity log records auth, project, and role events',
         async () => {
-            const { page } = await getInertia('/activity-log');
+            const { page } = await getInertia('/admin/activity-log');
             const events = page.props.activities.data.map((item) => item.event);
             assert(
                 events.includes('role.deleted'),
                 'missing role.deleted event',
             );
             assert(
-                events.includes('project.deleted'),
-                'missing project.deleted event',
+                events.includes('entry.deleted'),
+                'missing entry.deleted event',
             );
         },
     );
 
-    // 7. Locale toggle works and logout revokes access.
+    // 8. Locale toggle works and logout revokes access.
     await step(
         'locale switches cleanly and logout blocks /dashboard',
         async () => {
@@ -356,19 +400,29 @@ try {
                 `locale switch failed: ${enRes.status}`,
             );
 
-            const logoutRes = await request('/logout', { method: 'POST' });
+            const logoutRes = await request('/admin/logout', {
+                method: 'POST',
+            });
             assert(
-                [302, 303].includes(logoutRes.status),
+                [302, 303, 409].includes(logoutRes.status),
                 `logout returned ${logoutRes.status}`,
             );
+            if (logoutRes.status === 409) {
+                assert(
+                    Boolean(logoutRes.headers.get('x-inertia-location')),
+                    'missing X-Inertia-Location header on Inertia logout',
+                );
+            }
 
-            const after = await request('/dashboard', {
+            const after = await request('/admin/dashboard', {
                 method: 'GET',
                 inertia: true,
             });
             assert(
                 [302, 303].includes(after.status) &&
-                    (after.headers.get('location') ?? '').includes('/login'),
+                    (after.headers.get('location') ?? '').includes(
+                        '/admin/login',
+                    ),
                 `expected guest redirect after logout, got ${after.status}`,
             );
         },

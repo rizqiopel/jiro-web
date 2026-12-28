@@ -1,4 +1,4 @@
-# Jiro Dashboard — Design and rebranding
+# Jiro Web: Design and rebranding
 
 ## Original baseline
 
@@ -6,7 +6,16 @@ Shell expansion: brand and header align at 64px; breadcrumbs are below the stick
 
 The palette header button opens Customize with visual selectors: Light/Dark/System cards, teal/blue/violet/orange/slate color swatches, Light/Dark sidebar previews, Square/Rounded/Soft radius previews, and reset. `resources/views/app.blade.php` initializes `dark` plus `data-accent`, `data-sidebar-theme`, and `data-radius` before React hydration to prevent theme flash. `hooks/use-custom-theme.ts` validates stored values, tolerates blocked/corrupt storage, syncs cross-tab changes, and applies root data attributes; CSS keeps each color/mode variant in semantic tokens, deriving `--sidebar-accent` dynamically from `--primary` via `color-mix(in oklch, ...)`. Application Settings persists workspace default values (`system`, `teal`, dark sidebar, `rounded` out of the box), browser choices override those defaults locally, and Reset reverts to the active application defaults. No horizontal layout, density, RTL, or chart customization is claimed.
 
-Clean left sidebar, dark or light navigation surface, semantic primary actions, Instrument Sans, rounded bordered cards, restrained typography. Welcome (`/`) presents the workspace foundation and real shipped modules without invented stats; auth routes (`auth/*`) use `AuthSplitLayout` (brand panel + form card on desktop, single card on mobile). `resources/js/app.tsx` selects `AuthLayout` (`AuthSplitLayout`) for `auth/*`, `AppLayout` + `SettingsLayout` (horizontal tabs) for `settings/*`, no shell for `welcome`/`error`, and `AppLayout` for other pages. Page `layout` properties supply breadcrumbs.
+Clean left sidebar, dark or light navigation surface, semantic primary actions, Instrument Sans, rounded bordered cards, restrained typography. The public frontend (`/`) renders through Laravel Blade SSR (`resources/views/public/` and `resources/css/public.css`) without shipping the React/Inertia bundle, switching themes via `JIRO_PRESET` (`blog` editorial masthead or `madrasah` institutional portal) and presenting real workspace metadata or honest empty states without invented statistics. Backoffice routes live under `/admin/*`; auth routes (`/admin/login` and related Fortify flows) use `AuthSplitLayout` (brand panel + form card on desktop, single card on mobile). `resources/js/app.tsx` selects `AuthLayout` (`AuthSplitLayout`) for `auth/*`, `AppLayout` + `SettingsLayout` (horizontal tabs) for `settings/*`, no shell for `error`, and `AppLayout` for other backoffice pages. Page `layout` properties supply breadcrumbs.
+
+## Public Blade design read and decisions
+
+- `blog` preset read: editorial publication and knowledge portal for readers, in a calm typographic editorial language, dial `ENERGY 2 / RHYTHM 2 / MOTION 1`.
+- `madrasah` preset read: institutional yayasan and madrasah portal for parents, prospective students, and staff, in a warm-ivory and forest-emerald editorial language, dial `ENERGY 2 / RHYTHM 2 / MOTION 1`.
+- Palette reason: two neutral paper surfaces (`--pub-bg`, `--pub-surface`) paired with one deliberate domain accent (`#0F766E` teal for `blog`, `#166534` emerald for `madrasah`), mathematically verified above 5.47:1 WCAG AA in both light and dark themes.
+- Typography reason: Instrument Sans with fluid `clamp()` sizing maintains comfortable reading measure and supports 200% browser zoom without clipping.
+- Layout and rhythm reason: an asymmetric masthead (`1.45fr / 1fr` on desktop, two-column summary on tablet, single stack on phone) paired with hairline-separated content streams provides structural variation without floating drop-shadow card grids.
+- Identity motif reason: a 2px top editorial rule anchors primary masthead blocks cleanly without decorative gradients, blurs, or status dots.
 
 ## Brand a new copy
 

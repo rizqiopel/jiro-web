@@ -1,8 +1,8 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "jiro/dashboard",
+    "name": "jiro/web",
     "type": "project",
-    "description": "Jiro Dashboard — a reusable Laravel and React dashboard starter.",
+    "description": "Jiro Web: reusable Laravel CMS with Inertia backoffice and Blade public SSR.",
     "keywords": [
         "laravel",
         "framework"
@@ -62,6 +62,9 @@
         ],
         "lint:check": [
             "pint --parallel --test"
+        ],
+        "release:cpanel": [
+            "@php scripts/build-cpanel-release.php"
         ],
         "ci:check": [
             "Composer\\Config::disableProcessTimeout",

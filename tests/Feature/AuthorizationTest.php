@@ -24,7 +24,7 @@ class AuthorizationTest extends TestCase
 
         foreach (['get' => 'view', 'post' => 'create', 'put' => 'update', 'delete' => 'delete'] as $method => $action) {
             Route::$method('/_test/permission-boundary', fn () => response()->noContent())
-                ->middleware(['web', 'auth', 'verified', 'can:projects.'.$action]);
+                ->middleware(['web', 'auth', 'verified', 'can:entries.'.$action]);
         }
     }
 
@@ -34,21 +34,18 @@ class AuthorizationTest extends TestCase
     {
         $user = User::factory()->create();
         $user->assignRole($role);
+
+        /** @var list<string> $expected */
+        $expected = config("jiro.roles.{$role}");
+        sort($expected);
+
         $this->actingAs($user)->get(route('dashboard'))
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->where('auth.roles', [$role])
                 ->missing('auth.user.password')
                 ->missing('auth.user.roles')
-                ->where('auth.permissions', function (Collection $permissions) use ($allowed): bool {
-                    $expected = ['dashboard.view', ...array_map(fn (string $action): string => 'projects.'.$action, $allowed)];
-                    if (count($allowed) === 4) {
-                        $expected = [...$expected, 'users.view', 'users.create', 'users.update', 'users.reset-password', 'roles.view', 'roles.update', 'activity.view', 'settings.view', 'settings.update'];
-                    }
-                    sort($expected);
-
-                    return $permissions->all() === $expected;
-                }));
+                ->where('auth.permissions', fn (Collection $permissions): bool => $permissions->all() === $expected));
 
         foreach (['get' => 'view', 'post' => 'create', 'put' => 'update', 'delete' => 'delete'] as $method => $action) {
             $response = $this->$method('/_test/permission-boundary');
@@ -59,7 +56,7 @@ class AuthorizationTest extends TestCase
                 $response->assertForbidden();
             }
 
-            $this->assertSame(in_array($action, $allowed, true), $user->can('projects.'.$action));
+            $this->assertSame(in_array($action, $allowed, true), $user->can('entries.'.$action));
         }
     }
 
@@ -96,8 +93,8 @@ class AuthorizationTest extends TestCase
         $this->seed(RolesAndPermissionsSeeder::class);
 
         $this->assertSame(3, Role::query()->count());
-        $this->assertSame(14, Permission::query()->count());
+        $this->assertSame(25, Permission::query()->count());
         $this->assertDatabaseCount('users', 0);
-        $this->assertDatabaseCount('role_has_permissions', 20);
+        $this->assertDatabaseCount('role_has_permissions', 39);
     }
 }

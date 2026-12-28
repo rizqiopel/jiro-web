@@ -32,12 +32,12 @@ class NotificationTest extends TestCase
 
     private function notify(User $user): string
     {
-        $user->notify(new WorkspaceActivity('project.updated', 'project', 8, ['status']));
+        $user->notify(new WorkspaceActivity('entry.updated', 'entry', 8, ['status']));
 
         return $user->notifications()->firstOrFail()->id;
     }
 
-    public function test_project_events_reach_only_other_active_verified_permitted_users_and_are_secret_minimal(): void
+    public function test_entry_events_reach_only_other_active_verified_permitted_users_and_are_secret_minimal(): void
     {
         $admin = $this->user('Admin');
         $viewer = $this->user();
@@ -49,18 +49,25 @@ class NotificationTest extends TestCase
         $inactive->is_active = false;
         $inactive->save();
         $noPermission = User::factory()->create();
-        $this->actingAs($admin)->post(route('projects.store'), ['name' => 'Secret name', 'description' => 'Sensitive description', 'status' => 'active'])->assertRedirect();
+
+        $this->actingAs($admin)->post(route('posts.store'), [
+            'title' => 'Secret title',
+            'content_markdown' => 'Sensitive markdown body',
+            'status' => 'draft',
+        ])->assertRedirect();
+
         foreach ([$viewer, $editor] as $recipient) {
             $this->assertSame(1, $recipient->notifications()->count());
         }
         foreach ([$admin, $inactive, $unverified, $noPermission] as $excluded) {
             $this->assertSame(0, $excluded->notifications()->count());
         }
+
         $json = DB::table('notifications')->pluck('data')->implode('');
-        $this->assertStringNotContainsString('Secret name', $json);
-        $this->assertStringNotContainsString('Sensitive description', $json);
+        $this->assertStringNotContainsString('Secret title', $json);
+        $this->assertStringNotContainsString('Sensitive markdown body', $json);
         $this->assertStringNotContainsString($admin->email, $json);
-        $this->assertStringContainsString('project.created', $json);
+        $this->assertStringContainsString('entry.created', $json);
     }
 
     public function test_managed_account_changes_notify_only_the_target_and_failed_or_noop_writes_do_not_notify(): void
@@ -126,18 +133,18 @@ class NotificationTest extends TestCase
         $this->assertDatabaseHas('notifications', ['id' => $id, 'read_at' => null]);
     }
 
-    public function test_notification_failure_rolls_back_project_and_audit_rows(): void
+    public function test_notification_failure_rolls_back_entry_and_audit_rows(): void
     {
         $admin = $this->user('Admin');
         $this->mock(NotifyWorkspaceActivity::class)->shouldReceive('send')->once()->andThrow(new \RuntimeException('Notifications unavailable'));
         $this->withoutExceptionHandling();
         try {
-            $this->actingAs($admin)->post(route('projects.store'), ['name' => 'Rollback', 'status' => 'active']);
+            $this->actingAs($admin)->post(route('posts.store'), ['title' => 'Rollback', 'status' => 'draft']);
             $this->fail('Expected notification failure.');
         } catch (\RuntimeException $exception) {
             $this->assertSame('Notifications unavailable', $exception->getMessage());
         }
-        $this->assertDatabaseCount('projects', 0);
+        $this->assertDatabaseCount('entries', 0);
         $this->assertDatabaseCount('activity_logs', 0);
         $this->assertDatabaseCount('notifications', 0);
     }

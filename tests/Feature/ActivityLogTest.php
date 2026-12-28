@@ -4,7 +4,7 @@ namespace Tests\Feature;
 
 use App\Actions\RecordActivity;
 use App\Models\ActivityLog;
-use App\Models\Project;
+use App\Models\Entry;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -44,22 +44,41 @@ class ActivityLogTest extends TestCase
         $this->actingAs($user)->get(route('activity.index'))->assertRedirect(route('verification.notice'));
         $this->admin();
         $this->get(route('activity.index'))->assertOk();
-        $this->delete('/activity-log/1')->assertNotFound();
+        $this->delete('/admin/activity-log/1')->assertNotFound();
     }
 
-    public function test_project_mutations_record_actor_fields_and_deleted_resource_without_values(): void
+    public function test_entry_mutations_record_actor_fields_and_deleted_resource_without_values(): void
     {
         $actor = $this->admin();
-        $this->post(route('projects.store'), ['name' => 'Private name', 'description' => 'secret content', 'status' => 'active'])->assertRedirect();
-        $project = Project::firstOrFail();
-        $this->put(route('projects.update', $project), ['name' => 'Updated', 'description' => 'secret content', 'status' => 'active'])->assertRedirect();
-        $this->put(route('projects.update', $project), ['name' => 'Updated', 'description' => 'secret content', 'status' => 'active'])->assertRedirect();
-        $this->delete(route('projects.destroy', $project))->assertRedirect();
+        $this->post(route('posts.store'), [
+            'title' => 'Private title',
+            'content_markdown' => 'secret content',
+            'status' => 'draft',
+        ])->assertRedirect();
+
+        $post = Entry::firstOrFail();
+
+        $this->put(route('posts.update', $post), [
+            'title' => 'Updated title',
+            'slug' => $post->slug,
+            'content_markdown' => 'secret content',
+            'status' => 'draft',
+        ])->assertRedirect();
+
+        $this->put(route('posts.update', $post), [
+            'title' => 'Updated title',
+            'slug' => $post->slug,
+            'content_markdown' => 'secret content',
+            'status' => 'draft',
+        ])->assertRedirect();
+
+        $this->delete(route('posts.destroy', $post))->assertRedirect();
+
         $this->assertDatabaseCount('activity_logs', 3);
-        $this->assertDatabaseHas('activity_logs', ['event' => 'project.deleted', 'actor_id' => $actor->id, 'subject_id' => $project->id]);
-        $this->assertSame(['name'], ActivityLog::where('event', 'project.updated')->firstOrFail()->getAttribute('changed_fields'));
+        $this->assertDatabaseHas('activity_logs', ['event' => 'entry.deleted', 'actor_id' => $actor->id, 'subject_id' => $post->id]);
+        $this->assertSame(['title'], ActivityLog::where('event', 'entry.updated')->firstOrFail()->getAttribute('changed_fields'));
         $this->assertStringNotContainsString('secret content', ActivityLog::all()->toJson());
-        $this->assertStringNotContainsString('Private name', ActivityLog::all()->toJson());
+        $this->assertStringNotContainsString('Private title', ActivityLog::all()->toJson());
     }
 
     public function test_managed_users_profile_and_password_links_record_only_safe_metadata(): void
@@ -90,25 +109,25 @@ class ActivityLogTest extends TestCase
     {
         $actor = $this->admin();
         $this->put(route('users.update', $actor), ['name' => $actor->name, 'email' => $actor->email, 'role' => 'Viewer', 'is_active' => true])->assertSessionHasErrors();
-        $this->post(route('projects.store'), ['name' => '', 'status' => 'invalid'])->assertSessionHasErrors();
+        $this->post(route('posts.store'), ['title' => '', 'status' => 'invalid'])->assertSessionHasErrors();
         $viewer = User::factory()->create();
         $viewer->assignRole('Viewer');
-        $this->actingAs($viewer)->post(route('projects.store'), ['name' => 'Denied', 'status' => 'active'])->assertForbidden();
+        $this->actingAs($viewer)->post(route('posts.store'), ['title' => 'Denied', 'status' => 'draft'])->assertForbidden();
         $this->assertDatabaseCount('activity_logs', 0);
     }
 
-    public function test_audit_failure_rolls_back_project_mutation(): void
+    public function test_audit_failure_rolls_back_entry_mutation(): void
     {
         $this->admin();
         $this->mock(RecordActivity::class)->shouldReceive('record')->once()->andThrow(new \RuntimeException('Audit unavailable'));
         $this->withoutExceptionHandling();
         try {
-            $this->post(route('projects.store'), ['name' => 'Rolled back', 'status' => 'active']);
+            $this->post(route('posts.store'), ['title' => 'Rolled back', 'status' => 'draft']);
             $this->fail('Expected audit failure.');
         } catch (\RuntimeException $exception) {
             $this->assertSame('Audit unavailable', $exception->getMessage());
         }
-        $this->assertDatabaseCount('projects', 0);
+        $this->assertDatabaseCount('entries', 0);
         $this->assertDatabaseCount('activity_logs', 0);
     }
 

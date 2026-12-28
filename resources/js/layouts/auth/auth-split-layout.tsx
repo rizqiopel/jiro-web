@@ -1,4 +1,4 @@
-import { Link, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import { History, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 import AppLogoIcon from '@/components/app-logo-icon';
 import { PreferencesControls } from '@/components/preferences-controls';
@@ -37,8 +37,8 @@ export default function AuthSplitLayout({
                     style={{ background: 'var(--sidebar-primary)' }}
                 />
 
-                <Link
-                    href={home()}
+                <a
+                    href={home().url}
                     className="relative z-10 inline-flex w-fit items-center gap-3 rounded-lg text-base font-semibold tracking-tight focus-visible:outline-sidebar-ring"
                 >
                     <span className="flex size-10 items-center justify-center rounded-xl bg-sidebar-accent ring-1 ring-sidebar-border">
@@ -55,7 +55,7 @@ export default function AuthSplitLayout({
                         )}
                     </span>
                     <span>{branding.name}</span>
-                </Link>
+                </a>
 
                 <div className="relative z-10 max-w-md space-y-8">
                     <div className="space-y-3">
@@ -100,8 +100,8 @@ export default function AuthSplitLayout({
 
             <div className="flex min-h-svh flex-col">
                 <header className="flex h-16 shrink-0 items-center justify-between gap-3 px-4 sm:px-8">
-                    <Link
-                        href={home()}
+                    <a
+                        href={home().url}
                         className="inline-flex items-center gap-2.5 text-sm font-semibold tracking-tight lg:invisible"
                     >
                         <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10">
@@ -118,7 +118,7 @@ export default function AuthSplitLayout({
                             )}
                         </span>
                         <span>{branding.name}</span>
-                    </Link>
+                    </a>
                     <PreferencesControls />
                 </header>
 

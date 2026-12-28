@@ -71,7 +71,8 @@ class ApplicationSettingsTest extends TestCase
         $this->get(route('help'))->assertInertia(fn (AssertableInertia $page) => $page->where('branding.name', 'New workspace')->where('branding.logo', '/jiro-icon.svg')->where('locale', 'en')->where('themeDefaults.accent', 'violet')->where('support.email', 'help@example.test')->where('support.version', '1.0.0'));
         Auth::logout();
         $this->get(route('login'))->assertInertia(fn (AssertableInertia $page) => $page->where('branding.name', 'New workspace'));
-        $this->get('/missing-settings-resource')->assertNotFound()->assertInertia(fn (AssertableInertia $page) => $page->where('branding.name', 'New workspace')->where('themeDefaults.appearance', 'dark')->where('locale', 'en'));
+        $this->get('/admin/missing-settings-resource')->assertNotFound()->assertInertia(fn (AssertableInertia $page) => $page->where('branding.name', 'New workspace')->where('themeDefaults.appearance', 'dark')->where('locale', 'en'));
+        $this->get('/missing-settings-resource')->assertNotFound()->assertSee('New workspace');
     }
 
     public function test_invalid_fields_links_paths_and_preferences_do_not_change_settings(): void

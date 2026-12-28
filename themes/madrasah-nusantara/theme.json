@@ -1,0 +1,29 @@
+{
+    "slug": "madrasah-nusantara",
+    "name": "Portal Madrasah Nusantara",
+    "description": "Tema portal lembaga pendidikan dan yayasan bernuansa kertas gading hangat dengan aksen hijau zamrud.",
+    "version": "1.0.0",
+    "author": "Jiro Web",
+    "supported_presets": ["madrasah", "blog"],
+    "default_for_presets": ["madrasah"],
+    "tokens": {
+        "light_bg": "#f7f9f7",
+        "light_surface": "#ffffff",
+        "light_surface_subtle": "#eef3ef",
+        "light_ink": "#0f1f17",
+        "light_muted": "#3f5248",
+        "light_accent": "#166534",
+        "light_accent_ink": "#ffffff",
+        "dark_bg": "#0c1510",
+        "dark_surface": "#131d17",
+        "dark_surface_subtle": "#1a2820",
+        "dark_ink": "#f0fdf4",
+        "dark_muted": "#9eb3a6",
+        "dark_accent": "#4ade80",
+        "dark_accent_ink": "#072110",
+        "font_heading": "sans",
+        "font_body": "sans",
+        "radius": "balanced",
+        "container_width": "standard"
+    }
+}

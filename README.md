@@ -1,56 +1,69 @@
-# Jiro Dashboard
+# Jiro Web
 
 **Version:** `v1.0.0`
 
-Reusable Laravel + Inertia.js + React dashboard starter, built as an original and extensible application foundation.
+Starter CMS Laravel 13 ramah cPanel / shared hosting dengan backoffice React Inertia (`/admin/*`) dan tampilan publik 100% server-rendered Laravel Blade yang dioptimalkan untuk **SEO, GEO, AIO, dan LLMO**.
 
-**Included:** Modern welcome landing page (`/`) and split-screen auth layout (`/login` and related auth flows), authentication and access controls (closed registration, email verification, Fortify TOTP 2FA with recovery codes, and database active-session management), live permission-aware Overview dashboard, responsive sidebar shell with grouped `Ctrl/Cmd+K` search and visual theme customizer (swatches, light/dark/system, independent sidebar theme, corner radius, and anti-FOUC bootstrap), Indonesian/English (`id`/`en`) localization, contrast-checked OKLCH semantic tokens with skip-link navigation, reusable UI patterns (`PageHeader`, `EmptyState`, `NativeSelect`, `DataTable`), horizontal-tab account settings, Project CRUD, user management, custom Role & Permission management (`/roles`), activity log (including auth/security lifecycle events with human-readable labels), responsive notifications inbox, application settings, Help, Documentation, Vitest unit tests, and dependency-free HTTP/Inertia guest & authenticated E2E smoke checks.
+## Fitur Utama
 
-Hosting deployment, a maintained browser DOM/visual E2E suite in CI (e.g. Playwright), and non-SQLite database verification are not claimed.
+- **Pemisahan Rute Publik & Backoffice (`/admin/*`)**: Seluruh autentikasi Fortify, panel manajemen, dan pengaturan berada di bawah `/admin/*`, sehingga URL publik (`/{slug}`, `/blog`, `/unit`, `/ppdb`, dll.) bebas bentrok.
+- **Media Library Ramah Shared Hosting**: Upload gambar (JPG/PNG/WebP/GIF) dengan kompresi otomatis `thumb` & `medium` WebP via PHP GD serta dokumen PDF (untuk surat edaran/brosur). Disimpan langsung di `public/uploads` tanpa bergantung pada fungsi `symlink()`. Dilengkapi _Media Picker Modal_, pencarian foto stok (Pexels / Unsplash / Pixabay), dan pembuatan sampul AI langsung ke `POST /api/cms/images`.
+- **Konten Terstruktur (Posts, Pages, Categories/Tags, Menus, Site Settings)**: Editor Markdown dengan blok AIO terstruktur (`TL;DR`, tabel perbandingan, FAQ, dan sumber sitasi), status alur kerja (`draft`, `scheduled`, `published`), menu Header (dengan sub-menu) & Footer, serta profil situs publik.
+- **SEO, GEO, AIO, LLMO & Instant Indexing**: `<x-seo-head>` (Canonical, Open Graph, Twitter Card, verifikasi Google/Bing/Yandex, multi-graph JSON-LD `WebSite`, `Organization`/`EducationalOrganization`, `BreadcrumbList`, `BlogPosting`, `FAQPage`), `/robots.txt`, `/sitemap.xml`, `/sitemap-live.xml`, `/llms.txt`, `/llms-full.txt`, Search Console & on-site content opportunities, serta pengiriman otomatis/manual ke **IndexNow** & **Bing Webmaster** (`entry:publish`).
+- **AI Content Studio (`/admin/ai-studio`)**: Menyusun draf SEO/AIO terstruktur dari topik, URL referensi, atau RSS/Atom feed menggunakan Google Gemini, OpenAI, atau Anthropic; penyisipan tautan internal otomatis; pencarian foto stok; dan pembuatan gambar sampul AI.
+- **Multi-Niche Presets (`JIRO_PRESET`)**: Berpindah skema entitas, modul domain, dan tampilan tema dengan `php artisan jiro:preset {blog|madrasah|portfolio|toko} [--seed]`. Preset **`blog`** dan **`madrasah`** (Unit Pendidikan, Guru & Staf, Pengumuman PDF & Agenda, PPDB + formulir online, Galeri Foto/YouTube, Infaq/Wakaf/Donasi) siap pakai secara penuh.
 
-## Fresh copy or clone
+## Setup Lokal
 
-Copy source and lockfiles (or clone this repository), not secrets, local databases, dependencies, or generated assets. In a fresh development environment, run:
+Salin atau clone repositori ini lalu jalankan:
 
 ```powershell
 composer setup --no-interaction
 ```
 
-It installs locked dependencies, creates absent `.env` and SQLite files, generates an application key only if empty, migrates and seeds baseline roles, installs npm dependencies (`npm ci`), and builds frontend assets. No account is created. This is not a production deployment command; see [setup](docs/SETUP.md).
-
-## Local startup
-
-Once setup is complete, start the local server:
-
-```powershell
-php artisan serve --host=127.0.0.1 --port=8000
-```
-
-Open `http://127.0.0.1:8000/` for the landing page or `http://127.0.0.1:8000/login` to sign in. For frontend development with hot reload, run `npm run dev` in a second terminal.
-
-Public registration is disabled and no demo account is seeded. Create your own administrator from an interactive terminal:
+Perintah ini memasang dependensi Composer dan npm, membuat `.env` serta database SQLite lokal jika belum ada, menjalankan migrasi, menyinkronkan peran/izin dasar, dan membangun aset produksi. Buat akun administrator pertama melalui terminal interaktif:
 
 ```powershell
 php artisan jiro:create-admin
 ```
 
-The command asks for name, email, and a hidden password with confirmation. Verify the email after login using local log mail, or pass `--verified` only after independently confirming ownership. See [authentication and authorization](docs/AUTHORIZATION.md) for requirements and role permissions.
+Untuk mengganti preset niche (dan opsional mengisi data contoh awal):
 
-## Verification
+```powershell
+php artisan jiro:preset madrasah --seed
+# atau
+php artisan jiro:preset blog --seed
+```
 
-Run the full local CI suite (formatting/lint, TypeScript, Vitest, Pint, PHPStan, and PHPUnit):
+Jalankan server pengembangan lokal:
+
+```powershell
+php artisan serve --host=127.0.0.1 --port=8000
+```
+
+Buka `http://127.0.0.1:8000/` untuk tampilan publik Blade atau `http://127.0.0.1:8000/admin/login` untuk masuk ke panel admin.
+
+## Verifikasi & Paket Rilis cPanel
+
+Jalankan seluruh gerbang kualitas lokal (formatter/lint, TypeScript, Vitest, Pint, PHPStan Level 7, dan PHPUnit):
 
 ```powershell
 composer ci:check
 ```
 
-For dependency-free HTTP/Inertia guest and authenticated smoke checks against an isolated SQLite copy, see [tests/Browser/README.md](tests/Browser/README.md).
+Bangun arsip ZIP rilis cPanel tanpa `node_modules`, `.git`, `.env` lokal, maupun database SQLite pengembangan:
 
-## Documentation
+```powershell
+composer release:cpanel
+# atau dengan PowerShell:
+.\scripts\build-cpanel-release.ps1
+```
 
-- [Installation and local configuration](docs/SETUP.md)
-- [Architecture and scope](docs/PROJECT_OVERVIEW.md)
-- [Design tokens and rebranding](docs/DESIGN_SYSTEM.md)
-- [Adding/removing modules](docs/ADDING_MODULES.md)
-- [Production deployment guidance](docs/DEPLOYMENT.md)
-- [Admin provisioning and authorization](docs/AUTHORIZATION.md)
+## Dokumentasi
+
+- [Instalasi dan konfigurasi lokal](docs/SETUP.md)
+- [Arsitektur dan ruang lingkup](docs/PROJECT_OVERVIEW.md)
+- [Token desain dan rebranding](docs/DESIGN_SYSTEM.md)
+- [Menambah atau menghapus modul](docs/ADDING_MODULES.md)
+- [Panduan deploy cPanel dan produksi](docs/DEPLOYMENT.md)
+- [Provisioning admin dan otorisasi](docs/AUTHORIZATION.md)

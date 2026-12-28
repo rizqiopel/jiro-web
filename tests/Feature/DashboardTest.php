@@ -3,7 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\ActivityLog;
-use App\Models\Project;
+use App\Models\Entry;
+use App\Models\Media;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -38,7 +39,7 @@ class DashboardTest extends TestCase
         $response->assertOk();
     }
 
-    public function test_admin_receives_live_project_user_and_activity_summaries(): void
+    public function test_admin_receives_live_content_user_and_activity_summaries(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
         $admin = User::factory()->create(['is_active' => true]);
@@ -46,18 +47,21 @@ class DashboardTest extends TestCase
         User::factory()->unverified()->create(['is_active' => true]);
         User::factory()->create(['is_active' => false]);
 
-        $projects = Project::factory()->count(4)->create(['status' => 'active']);
-        Project::factory()->count(2)->create(['status' => 'archived']);
-        $newest = $projects->firstOrFail();
+        $posts = Entry::factory()->count(3)->create(['status' => Entry::STATUS_PUBLISHED, 'author_id' => $admin->id]);
+        Entry::factory()->draft()->count(2)->create(['author_id' => $admin->id]);
+        Entry::factory()->page()->create(['status' => Entry::STATUS_PUBLISHED, 'author_id' => $admin->id]);
+        Media::factory()->count(2)->create(['uploaded_by' => $admin->id]);
+
+        $newest = $posts->firstOrFail();
         $newest->forceFill(['updated_at' => now()->addMinute()])->save();
 
         foreach (range(1, 6) as $index) {
             ActivityLog::factory()->create([
                 'actor_id' => $index === 6 ? null : $admin->id,
-                'event' => 'project.updated',
-                'subject_type' => 'project',
+                'event' => 'entry.updated',
+                'subject_type' => 'entry',
                 'subject_id' => $newest->id,
-                'changed_fields' => ['name'],
+                'changed_fields' => ['title'],
             ]);
         }
 
@@ -66,11 +70,13 @@ class DashboardTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('dashboard')
-                ->where('projectSummary.total', 6)
-                ->where('projectSummary.active', 4)
-                ->where('projectSummary.archived', 2)
-                ->has('projectSummary.recent', 5)
-                ->where('projectSummary.recent.0.id', $newest->id)
+                ->where('contentSummary.posts.total', 5)
+                ->where('contentSummary.posts.published', 3)
+                ->where('contentSummary.posts.draft', 2)
+                ->where('contentSummary.pages.total', 1)
+                ->where('contentSummary.media_count', 2)
+                ->has('contentSummary.recent', 5)
+                ->where('contentSummary.recent.0.id', $newest->id)
                 ->where('userSummary.total', 3)
                 ->where('userSummary.active', 2)
                 ->where('userSummary.inactive', 1)
@@ -88,7 +94,7 @@ class DashboardTest extends TestCase
     public function test_viewer_and_editor_only_receive_permitted_summaries(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
-        Project::factory()->create(['status' => 'active']);
+        Entry::factory()->create(['status' => Entry::STATUS_PUBLISHED]);
         ActivityLog::factory()->create();
 
         foreach (['Viewer', 'Editor'] as $role) {
@@ -100,7 +106,7 @@ class DashboardTest extends TestCase
                 ->assertOk()
                 ->assertInertia(fn (Assert $page) => $page
                     ->component('dashboard')
-                    ->where('projectSummary.total', 1)
+                    ->where('contentSummary.posts.total', 1)
                     ->where('userSummary', null)
                     ->where('recentActivities', null)
                 );
@@ -113,7 +119,7 @@ class DashboardTest extends TestCase
         $user = User::factory()->create();
         $user->givePermissionTo('dashboard.view');
 
-        Project::factory()->create();
+        Entry::factory()->create();
         ActivityLog::factory()->create();
 
         $this->actingAs($user)
@@ -121,7 +127,7 @@ class DashboardTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('dashboard')
-                ->where('projectSummary', null)
+                ->where('contentSummary', null)
                 ->where('userSummary', null)
                 ->where('recentActivities', null)
             );

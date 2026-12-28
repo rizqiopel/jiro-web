@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { getActivityEventLabel } from '@/lib/activity';
 import { useI18n } from '@/lib/i18n';
 import { index } from '@/routes/activity';
-import type { Paginated } from '@/types/project';
+import type { Paginated } from '@/types/cms';
 
 type Activity = {
     id: number;
@@ -146,7 +146,15 @@ export default function ActivityLog({
                         }
                     >
                         <option value="">{t('All resources')}</option>
-                        <option value="project">{t('Projects')}</option>
+                        <option value="entry">{t('Posts & Pages')}</option>
+                        <option value="taxonomy">
+                            {t('Categories & Tags')}
+                        </option>
+                        <option value="media">{t('Media Library')}</option>
+                        <option value="menu">{t('Menus')}</option>
+                        <option value="site_settings">
+                            {t('Public Site Settings')}
+                        </option>
                         <option value="user">{t('Users')}</option>
                         <option value="role">{t('Roles')}</option>
                         <option value="settings">

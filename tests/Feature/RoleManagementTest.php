@@ -51,7 +51,7 @@ class RoleManagementTest extends TestCase
 
         $auditor = Role::findByName('Auditor', 'web');
         $this->assertTrue($auditor->hasPermissionTo('activity.view'));
-        $this->assertFalse($auditor->hasPermissionTo('projects.delete'));
+        $this->assertFalse($auditor->hasPermissionTo('entries.delete'));
         $this->assertTrue(ActivityLog::query()->where('event', 'role.created')->where('subject_id', $auditor->id)->exists());
 
         $this->actingAs($admin)

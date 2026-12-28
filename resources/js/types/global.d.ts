@@ -19,6 +19,13 @@ declare module '@inertiajs/core' {
         sharedPageProps: {
             name: string;
             branding: { name: string; logo: string | null; tagline: string };
+            preset: {
+                key: string;
+                label: string;
+                status: string;
+                theme: string;
+                features: string[];
+            };
             locale: 'id' | 'en';
             environment: string;
             auth: Auth;

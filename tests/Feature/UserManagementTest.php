@@ -129,7 +129,7 @@ class UserManagementTest extends TestCase
         $this->assertGuest();
         $this->actingAs($user)->get(route('dashboard'))->assertRedirect(route('login'));
         $this->assertGuest();
-        $this->actingAs($user)->getJson(route('projects.index'))->assertForbidden();
+        $this->actingAs($user)->getJson(route('posts.index'))->assertForbidden();
         $this->assertGuest();
     }
 

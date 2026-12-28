@@ -1,0 +1,4 @@
+/* Portal Madrasah Nusantara modular theme stylesheet */
+html[data-jiro-theme='madrasah-nusantara'] .pub-header {
+    border-top: 3px solid var(--pub-accent);
+}

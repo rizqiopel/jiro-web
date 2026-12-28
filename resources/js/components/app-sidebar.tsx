@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n';
 import {
     accountNavigation,
+    madrasahNavigation,
     visibleNavigation,
     workspaceNavigation,
     systemNavigation,
@@ -25,15 +26,19 @@ import {
 import { edit } from '@/routes/profile';
 
 export function AppSidebar() {
-    const { auth } = usePage().props;
+    const { auth, preset } = usePage().props;
     const { t } = useI18n();
     const { setOpenMobile, state, toggleSidebar } = useSidebar();
     const verified = Boolean(auth.user?.email_verified_at);
+    const hasMadrasahModules = Boolean(preset?.features?.includes('units'));
     const mainItems = visibleNavigation(
         workspaceNavigation,
         auth.permissions,
         verified,
     );
+    const madrasahItems = hasMadrasahModules
+        ? visibleNavigation(madrasahNavigation, auth.permissions, verified)
+        : [];
     const accountItems = visibleNavigation(
         accountNavigation,
         auth.permissions,
@@ -88,6 +93,13 @@ export function AppSidebar() {
 
             <SidebarContent className="gap-4 py-4">
                 <NavMain items={mainItems} label={t('Workspace')} />
+                {madrasahItems.length > 0 && (
+                    <NavMain
+                        items={madrasahItems}
+                        label={t('Foundation & Madrasah')}
+                        groupId="madrasah"
+                    />
+                )}
                 <NavMain
                     items={visibleNavigation(
                         systemNavigation,

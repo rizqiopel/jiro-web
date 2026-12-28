@@ -29,12 +29,21 @@ export default function ErrorPage({ status }: { status: number }) {
             <Head title={title} />
             <div className="flex min-h-svh flex-col bg-background p-6">
                 <header className="flex flex-wrap items-center justify-between gap-4">
-                    <Link
-                        href={canOpenDashboard ? dashboard() : home()}
-                        className="font-semibold hover:text-primary"
-                    >
-                        {branding.name}
-                    </Link>
+                    {canOpenDashboard ? (
+                        <Link
+                            href={dashboard()}
+                            className="font-semibold hover:text-primary"
+                        >
+                            {branding.name}
+                        </Link>
+                    ) : (
+                        <a
+                            href={home().url}
+                            className="font-semibold hover:text-primary"
+                        >
+                            {branding.name}
+                        </a>
+                    )}
                     <PreferencesControls />
                 </header>
                 <main className="m-auto max-w-lg space-y-5 py-16 text-center">

@@ -3,10 +3,12 @@ import {
     ArrowUpRight,
     Bell,
     Check,
-    Folder,
+    ExternalLink,
+    FileCode2,
+    FileText,
     History,
+    ImageIcon,
     Plus,
-    ShieldCheck,
     Users,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -15,29 +17,43 @@ import { Card, CardContent } from '@/components/ui/card';
 import { getActivityEventLabel } from '@/lib/activity';
 import { useI18n } from '@/lib/i18n';
 import { accountNavigation, visibleNavigation } from '@/lib/navigation';
-import { dashboard } from '@/routes';
+import { dashboard, home } from '@/routes';
 import { index as activityIndex } from '@/routes/activity';
+import { index as mediaIndex } from '@/routes/media';
 import { index as notificationsIndex } from '@/routes/notifications';
-import { edit as profile } from '@/routes/profile';
+import { edit as editPage, index as pagesIndex } from '@/routes/pages';
 import {
-    create as createProject,
-    index as projectsIndex,
-    show as showProject,
-} from '@/routes/projects';
+    create as createPost,
+    edit as editPost,
+    index as postsIndex,
+} from '@/routes/posts';
 import { index as usersIndex } from '@/routes/users';
 
-type RecentProject = {
+type RecentEntry = {
     id: number;
-    name: string;
-    status: 'active' | 'archived';
+    type: 'post' | 'page';
+    title: string;
+    slug: string;
+    status: 'draft' | 'scheduled' | 'published';
     updated_at: string;
 };
 
-type ProjectSummary = {
-    total: number;
-    active: number;
-    archived: number;
-    recent: RecentProject[];
+type ContentSummary = {
+    posts: {
+        total: number;
+        published: number;
+        scheduled: number;
+        draft: number;
+    };
+    pages: {
+        total: number;
+        published: number;
+        draft: number;
+    };
+    categories_count: number;
+    tags_count: number;
+    media_count: number | null;
+    recent: RecentEntry[];
 };
 
 type UserSummary = {
@@ -57,18 +73,17 @@ type RecentActivity = {
 };
 
 type DashboardProps = {
-    projectSummary: ProjectSummary | null;
+    contentSummary: ContentSummary | null;
     userSummary: UserSummary | null;
     recentActivities: RecentActivity[] | null;
 };
 
 export default function Dashboard({
-    projectSummary,
+    contentSummary,
     userSummary,
     recentActivities,
 }: DashboardProps) {
-    const { auth, branding, environment, unreadNotificationCount } =
-        usePage().props;
+    const { auth, branding, preset, unreadNotificationCount } = usePage().props;
     const { t, label, locale } = useI18n();
     const dateLocale = locale === 'id' ? 'id-ID' : 'en-US';
     const shortcuts = visibleNavigation(
@@ -76,7 +91,8 @@ export default function Dashboard({
         auth.permissions,
         Boolean(auth.user?.email_verified_at),
     );
-    const canCreateProject = auth.permissions.includes('projects.create');
+    const canCreateEntry = auth.permissions.includes('entries.create');
+    const canUpdateEntry = auth.permissions.includes('entries.update');
 
     const formatDateTime = (iso: string) =>
         new Date(iso).toLocaleString(dateLocale, {
@@ -94,11 +110,7 @@ export default function Dashboard({
                 <header className="flex flex-wrap items-end justify-between gap-4">
                     <div className="min-w-0 space-y-2">
                         <p className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                            {t(
-                                environment === 'local'
-                                    ? 'Development workspace'
-                                    : 'Application workspace',
-                            )}
+                            {preset.label} ({preset.key})
                         </p>
                         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
                             {t('Welcome back')},{' '}
@@ -111,29 +123,24 @@ export default function Dashboard({
                         </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                        {canCreateProject && (
+                        {canCreateEntry && (
                             <Button asChild>
-                                <Link href={createProject()}>
+                                <Link href={createPost()}>
                                     <Plus className="size-4" />
-                                    {t('Create project')}
+                                    {t('New post')}
                                 </Link>
                             </Button>
                         )}
-                        {projectSummary ? (
-                            <Button variant="outline" asChild>
-                                <Link href={projectsIndex()}>
-                                    {t('Explore projects')}
-                                    <ArrowUpRight className="size-4" />
-                                </Link>
-                            </Button>
-                        ) : (
-                            <Button variant="outline" asChild>
-                                <Link href={profile()}>
-                                    {t('Account settings')}
-                                    <ArrowUpRight className="size-4" />
-                                </Link>
-                            </Button>
-                        )}
+                        <Button variant="outline" asChild>
+                            <a
+                                href={home().url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                            >
+                                {t('Open public site')}
+                                <ExternalLink className="size-4" />
+                            </a>
+                        </Button>
                     </div>
                 </header>
 
@@ -141,48 +148,92 @@ export default function Dashboard({
                     aria-label={t('Overview')}
                     className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
                 >
-                    {projectSummary !== null && (
-                        <Link
-                            href={projectsIndex()}
-                            className="group rounded-xl border bg-card p-5 transition-colors hover:border-primary/50"
-                        >
-                            <div className="flex items-center justify-between gap-2">
-                                <p className="text-sm text-muted-foreground">
-                                    {t('Total projects')}
+                    {contentSummary !== null && (
+                        <>
+                            <Link
+                                href={postsIndex()}
+                                className="group rounded-xl border bg-card p-5 transition-colors hover:border-primary/50"
+                            >
+                                <div className="flex items-center justify-between gap-2">
+                                    <p className="text-sm text-muted-foreground">
+                                        {t('Posts')}
+                                    </p>
+                                    <FileText className="size-4 text-primary" />
+                                </div>
+                                <p className="mt-3 text-3xl font-semibold tracking-tight">
+                                    {contentSummary.posts.total}
                                 </p>
-                                <Folder className="size-4 text-primary" />
-                            </div>
-                            <p className="mt-3 text-3xl font-semibold tracking-tight">
-                                {projectSummary.total}
-                            </p>
-                            <p className="mt-2 text-xs text-muted-foreground">
-                                {projectSummary.active} {t('active')} ·{' '}
-                                {projectSummary.archived} {t('archived')}
-                            </p>
-                        </Link>
+                                <p className="mt-2 text-xs text-muted-foreground">
+                                    {contentSummary.posts.published}{' '}
+                                    {t('Published')} ·{' '}
+                                    {contentSummary.posts.draft} {t('Draft')}
+                                </p>
+                            </Link>
+
+                            <Link
+                                href={pagesIndex()}
+                                className="group rounded-xl border bg-card p-5 transition-colors hover:border-primary/50"
+                            >
+                                <div className="flex items-center justify-between gap-2">
+                                    <p className="text-sm text-muted-foreground">
+                                        {t('Pages')}
+                                    </p>
+                                    <FileCode2 className="size-4 text-primary" />
+                                </div>
+                                <p className="mt-3 text-3xl font-semibold tracking-tight">
+                                    {contentSummary.pages.total}
+                                </p>
+                                <p className="mt-2 text-xs text-muted-foreground">
+                                    {contentSummary.pages.published}{' '}
+                                    {t('Published')} ·{' '}
+                                    {contentSummary.pages.draft} {t('Draft')}
+                                </p>
+                            </Link>
+                        </>
                     )}
 
-                    {userSummary !== null && (
+                    {contentSummary !== null &&
+                    contentSummary.media_count !== null ? (
                         <Link
-                            href={usersIndex()}
+                            href={mediaIndex()}
                             className="group rounded-xl border bg-card p-5 transition-colors hover:border-primary/50"
                         >
                             <div className="flex items-center justify-between gap-2">
                                 <p className="text-sm text-muted-foreground">
-                                    {t('Total users')}
+                                    {t('Media Library')}
                                 </p>
-                                <Users className="size-4 text-primary" />
+                                <ImageIcon className="size-4 text-primary" />
                             </div>
                             <p className="mt-3 text-3xl font-semibold tracking-tight">
-                                {userSummary.total}
+                                {contentSummary.media_count}
                             </p>
                             <p className="mt-2 text-xs text-muted-foreground">
-                                {userSummary.active} {t('active')} ·{' '}
-                                {userSummary.inactive} {t('inactive')}
-                                {userSummary.unverified > 0 &&
-                                    ` · ${userSummary.unverified} ${t('unverified')}`}
+                                {contentSummary.categories_count}{' '}
+                                {t('Categories')} · {contentSummary.tags_count}{' '}
+                                {t('Tags')}
                             </p>
                         </Link>
+                    ) : (
+                        userSummary !== null && (
+                            <Link
+                                href={usersIndex()}
+                                className="group rounded-xl border bg-card p-5 transition-colors hover:border-primary/50"
+                            >
+                                <div className="flex items-center justify-between gap-2">
+                                    <p className="text-sm text-muted-foreground">
+                                        {t('Total users')}
+                                    </p>
+                                    <Users className="size-4 text-primary" />
+                                </div>
+                                <p className="mt-3 text-3xl font-semibold tracking-tight">
+                                    {userSummary.total}
+                                </p>
+                                <p className="mt-2 text-xs text-muted-foreground">
+                                    {userSummary.active} {t('active')} ·{' '}
+                                    {userSummary.inactive} {t('inactive')}
+                                </p>
+                            </Link>
+                        )
                     )}
 
                     <Link
@@ -204,113 +255,116 @@ export default function Dashboard({
                                 : t('All caught up.')}
                         </p>
                     </Link>
-
-                    <div className="rounded-xl border bg-card p-5">
-                        <div className="flex items-center justify-between gap-2">
-                            <p className="text-sm text-muted-foreground">
-                                {t('Available permissions')}
-                            </p>
-                            <ShieldCheck className="size-4 text-primary" />
-                        </div>
-                        <p className="mt-3 text-3xl font-semibold tracking-tight">
-                            {auth.permissions.length}
-                        </p>
-                        <p className="mt-2 truncate text-xs text-muted-foreground">
-                            {auth.roles.length
-                                ? auth.roles.join(', ')
-                                : t('No role assigned')}
-                        </p>
-                    </div>
                 </section>
 
                 <div className="grid gap-6 lg:grid-cols-3">
                     <div className="min-w-0 space-y-6 lg:col-span-2">
-                        {projectSummary !== null && (
+                        {contentSummary !== null && (
                             <Card>
                                 <CardContent className="space-y-4">
                                     <div className="flex items-center justify-between gap-3">
                                         <h2 className="font-semibold">
-                                            {t('Recent projects')}
+                                            {t('Recent content')}
                                         </h2>
                                         <Link
-                                            href={projectsIndex()}
+                                            href={postsIndex()}
                                             className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
                                         >
                                             {t('View all')}
                                             <ArrowUpRight className="size-3.5" />
                                         </Link>
                                     </div>
-                                    {projectSummary.recent.length > 0 ? (
+                                    {contentSummary.recent.length > 0 ? (
                                         <ul className="divide-y">
-                                            {projectSummary.recent.map(
-                                                (project) => (
-                                                    <li key={project.id}>
-                                                        <Link
-                                                            href={showProject(
-                                                                project.id,
-                                                            )}
-                                                            className="flex flex-wrap items-center justify-between gap-3 py-3 transition-colors hover:text-primary"
-                                                        >
-                                                            <div className="min-w-0 flex-1">
-                                                                <p className="truncate text-sm font-medium">
-                                                                    {
-                                                                        project.name
-                                                                    }
-                                                                </p>
-                                                                <p className="mt-0.5 text-xs text-muted-foreground">
-                                                                    {t(
-                                                                        'Updated',
+                                            {contentSummary.recent.map(
+                                                (entry) => {
+                                                    const editHref =
+                                                        entry.type === 'post'
+                                                            ? editPost(entry.id)
+                                                            : editPage(
+                                                                  entry.id,
+                                                              );
+                                                    return (
+                                                        <li key={entry.id}>
+                                                            <div className="flex flex-wrap items-center justify-between gap-3 py-3">
+                                                                <div className="min-w-0 flex-1">
+                                                                    {canUpdateEntry ? (
+                                                                        <Link
+                                                                            href={
+                                                                                editHref
+                                                                            }
+                                                                            className="block truncate text-sm font-medium hover:text-primary"
+                                                                        >
+                                                                            {
+                                                                                entry.title
+                                                                            }
+                                                                        </Link>
+                                                                    ) : (
+                                                                        <p className="truncate text-sm font-medium">
+                                                                            {
+                                                                                entry.title
+                                                                            }
+                                                                        </p>
                                                                     )}
-                                                                    :{' '}
-                                                                    <time
-                                                                        dateTime={
-                                                                            project.updated_at
+                                                                    <p className="mt-0.5 text-xs text-muted-foreground">
+                                                                        [
+                                                                        {
+                                                                            entry.type
                                                                         }
-                                                                    >
-                                                                        {formatDateTime(
-                                                                            project.updated_at,
+                                                                        ] ·{' '}
+                                                                        {t(
+                                                                            'Updated',
                                                                         )}
-                                                                    </time>
-                                                                </p>
+                                                                        :{' '}
+                                                                        <time
+                                                                            dateTime={
+                                                                                entry.updated_at
+                                                                            }
+                                                                        >
+                                                                            {formatDateTime(
+                                                                                entry.updated_at,
+                                                                            )}
+                                                                        </time>
+                                                                    </p>
+                                                                </div>
+                                                                <Badge
+                                                                    variant={
+                                                                        entry.status ===
+                                                                        'published'
+                                                                            ? 'success'
+                                                                            : 'secondary'
+                                                                    }
+                                                                >
+                                                                    {t(
+                                                                        entry.status ===
+                                                                            'published'
+                                                                            ? 'Published'
+                                                                            : entry.status ===
+                                                                                'scheduled'
+                                                                              ? 'Scheduled'
+                                                                              : 'Draft',
+                                                                    )}
+                                                                </Badge>
                                                             </div>
-                                                            <Badge
-                                                                variant={
-                                                                    project.status ===
-                                                                    'active'
-                                                                        ? 'default'
-                                                                        : 'secondary'
-                                                                }
-                                                            >
-                                                                {t(
-                                                                    project.status ===
-                                                                        'active'
-                                                                        ? 'Active'
-                                                                        : 'Archived',
-                                                                )}
-                                                            </Badge>
-                                                        </Link>
-                                                    </li>
-                                                ),
+                                                        </li>
+                                                    );
+                                                },
                                             )}
                                         </ul>
                                     ) : (
                                         <div className="rounded-lg border border-dashed p-6 text-center">
                                             <p className="text-sm text-muted-foreground">
-                                                {t('No projects yet.')}
+                                                {t('No posts found')}
                                             </p>
-                                            {canCreateProject && (
+                                            {canCreateEntry && (
                                                 <Button
                                                     variant="outline"
                                                     size="sm"
                                                     asChild
                                                     className="mt-3"
                                                 >
-                                                    <Link
-                                                        href={createProject()}
-                                                    >
-                                                        {t(
-                                                            'Create your first project',
-                                                        )}
+                                                    <Link href={createPost()}>
+                                                        {t('New post')}
                                                     </Link>
                                                 </Button>
                                             )}
@@ -399,24 +453,6 @@ export default function Dashboard({
                                 </CardContent>
                             </Card>
                         )}
-
-                        {projectSummary === null &&
-                            recentActivities === null && (
-                                <Card>
-                                    <CardContent className="space-y-2">
-                                        <h2 className="font-semibold">
-                                            {t(
-                                                'Your workspace, ready to grow.',
-                                            )}
-                                        </h2>
-                                        <p className="text-sm text-muted-foreground">
-                                            {t(
-                                                'Start with a solid foundation. Add the modules your application needs, at your own pace.',
-                                            )}
-                                        </p>
-                                    </CardContent>
-                                </Card>
-                            )}
                     </div>
 
                     <div className="space-y-6">

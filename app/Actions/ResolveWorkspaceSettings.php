@@ -10,7 +10,7 @@ class ResolveWorkspaceSettings
     public function defaults(): array
     {
         return [
-            'name' => config('app.name', 'Jiro Dashboard'),
+            'name' => config('app.name', 'Jiro Web'),
             'tagline' => config('jiro.branding.tagline'),
             'logo' => config('jiro.branding.logo'),
             'support_email' => null,

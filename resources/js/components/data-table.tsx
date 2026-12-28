@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import type { Paginated } from '@/types/project';
+import type { Paginated } from '@/types/cms';
 
 export type TableColumn<T> = {
     key: string;

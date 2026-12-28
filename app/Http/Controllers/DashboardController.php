@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
-use App\Models\Project;
+use App\Models\Entry;
+use App\Models\Media;
+use App\Models\Taxonomy;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -15,24 +17,49 @@ class DashboardController extends Controller
     {
         $user = $request->user();
 
-        $projectSummary = null;
-        if ($user->can('projects.view')) {
-            /** @var array<string, int|string> $counts */
-            $counts = Project::query()
+        $contentSummary = null;
+        if ($user->can('entries.view')) {
+            /** @var array<string, int|string> $postCounts */
+            $postCounts = Entry::query()
+                ->where('type', Entry::TYPE_POST)
                 ->selectRaw('status, COUNT(*) as aggregate')
                 ->groupBy('status')
                 ->pluck('aggregate', 'status')
                 ->all();
 
-            $active = (int) ($counts['active'] ?? 0);
-            $archived = (int) ($counts['archived'] ?? 0);
+            $publishedPosts = (int) ($postCounts[Entry::STATUS_PUBLISHED] ?? 0);
+            $scheduledPosts = (int) ($postCounts[Entry::STATUS_SCHEDULED] ?? 0);
+            $draftPosts = (int) ($postCounts[Entry::STATUS_DRAFT] ?? 0);
 
-            $projectSummary = [
-                'total' => $active + $archived,
-                'active' => $active,
-                'archived' => $archived,
-                'recent' => Project::query()
-                    ->select(['id', 'name', 'status', 'updated_at'])
+            /** @var array<string, int|string> $pageCounts */
+            $pageCounts = Entry::query()
+                ->where('type', Entry::TYPE_PAGE)
+                ->selectRaw('status, COUNT(*) as aggregate')
+                ->groupBy('status')
+                ->pluck('aggregate', 'status')
+                ->all();
+
+            $publishedPages = (int) ($pageCounts[Entry::STATUS_PUBLISHED] ?? 0);
+            $scheduledPages = (int) ($pageCounts[Entry::STATUS_SCHEDULED] ?? 0);
+            $draftPages = (int) ($pageCounts[Entry::STATUS_DRAFT] ?? 0);
+
+            $contentSummary = [
+                'posts' => [
+                    'total' => $publishedPosts + $scheduledPosts + $draftPosts,
+                    'published' => $publishedPosts,
+                    'scheduled' => $scheduledPosts,
+                    'draft' => $draftPosts,
+                ],
+                'pages' => [
+                    'total' => $publishedPages + $scheduledPages + $draftPages,
+                    'published' => $publishedPages + $scheduledPages,
+                    'draft' => $draftPages,
+                ],
+                'categories_count' => Taxonomy::query()->where('type', Taxonomy::TYPE_CATEGORY)->count(),
+                'tags_count' => Taxonomy::query()->where('type', Taxonomy::TYPE_TAG)->count(),
+                'media_count' => $user->can('media.view') ? Media::query()->count() : null,
+                'recent' => Entry::query()
+                    ->select(['id', 'type', 'title', 'slug', 'status', 'updated_at'])
                     ->orderByDesc('updated_at')
                     ->orderByDesc('id')
                     ->limit(5)
@@ -64,7 +91,7 @@ class DashboardController extends Controller
         }
 
         return Inertia::render('dashboard', [
-            'projectSummary' => $projectSummary,
+            'contentSummary' => $contentSummary,
             'userSummary' => $userSummary,
             'recentActivities' => $recentActivities,
         ]);

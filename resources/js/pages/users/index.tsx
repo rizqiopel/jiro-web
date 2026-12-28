@@ -20,7 +20,7 @@ import {
 import { useI18n } from '@/lib/i18n';
 import { index, create, edit, resetPassword } from '@/routes/users';
 import type { ManagedUser } from '@/types/managed-user';
-import type { Paginated } from '@/types/project';
+import type { Paginated } from '@/types/cms';
 
 function SendPassword({ user }: { user: ManagedUser }) {
     const { t } = useI18n();

@@ -19,7 +19,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useI18n, type TranslationKey } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { index, read, readAll, destroy } from '@/routes/notifications';
-import type { Paginated } from '@/types/project';
+import type { Paginated } from '@/types/cms';
 
 type WorkspaceNotification = {
     id: string;
@@ -33,9 +33,10 @@ type WorkspaceNotification = {
     };
 };
 const eventTitles: Record<string, TranslationKey> = {
-    'project.created': 'A project was created.',
-    'project.updated': 'A project was updated.',
-    'project.deleted': 'A project was deleted.',
+    'entry.created': 'A content entry was created.',
+    'entry.updated': 'A content entry was updated.',
+    'entry.published': 'A content entry was published.',
+    'entry.deleted': 'A content entry was deleted.',
     'user.created': 'Your account was created.',
     'user.updated': 'Your account was updated.',
     'user.password-link-sent': 'A password link was sent for your account.',

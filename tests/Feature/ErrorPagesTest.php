@@ -13,10 +13,20 @@ class ErrorPagesTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_missing_page_renders_a_translated_inertia_error_with_http_status(): void
+    public function test_missing_admin_page_renders_a_translated_inertia_error_with_http_status(): void
     {
-        $this->withSession(['locale' => 'en'])->get('/does-not-exist')->assertNotFound()
+        $this->withSession(['locale' => 'en'])->get('/admin/does-not-exist')->assertNotFound()
             ->assertInertia(fn (AssertableInertia $page) => $page->component('error')->where('status', 404)->where('locale', 'en'));
+    }
+
+    public function test_missing_public_page_renders_a_blade_error_with_noindex_and_no_inertia_shell(): void
+    {
+        $response = $this->withSession(['locale' => 'en'])->get('/does-not-exist');
+
+        $response->assertNotFound()
+            ->assertSee('Page not found')
+            ->assertSee('noindex, nofollow', false)
+            ->assertDontSee('data-page="app"', false);
     }
 
     public function test_permission_denial_renders_error_without_exposing_dashboard(): void
@@ -26,12 +36,24 @@ class ErrorPagesTest extends TestCase
     }
 
     #[DataProvider('serverErrors')]
-    public function test_server_errors_render_safe_pages_outside_local_environment(int $status): void
+    public function test_admin_server_errors_render_safe_inertia_pages_outside_local_environment(int $status): void
     {
         $this->app->instance('env', 'production');
-        Route::get('/_test/server-error', fn () => abort($status))->middleware('web');
-        $this->get('/_test/server-error')->assertStatus($status)
+        Route::get('/admin/_test/server-error', fn () => abort($status))->middleware('web');
+        $this->get('/admin/_test/server-error')->assertStatus($status)
             ->assertInertia(fn (AssertableInertia $page) => $page->component('error')->where('status', $status));
+    }
+
+    #[DataProvider('serverErrors')]
+    public function test_public_server_errors_render_safe_blade_pages_outside_local_environment(int $status): void
+    {
+        $this->app->instance('env', 'production');
+        Route::get('/_test/public-server-error', fn () => abort($status))->middleware('web');
+        $this->get('/_test/public-server-error')
+            ->assertStatus($status)
+            ->assertSee((string) $status)
+            ->assertSee('noindex, nofollow', false)
+            ->assertDontSee('data-page="app"', false);
     }
 
     /** @return array<string, array{int}> */

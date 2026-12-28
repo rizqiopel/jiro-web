@@ -1,44 +1,58 @@
-# Jiro Dashboard — Production guidance
+# Jiro Web: Panduan Deploy cPanel & Produksi
 
-Hosting target is not selected and no real production deployment has been performed. This is a platform-neutral release checklist, not a verified Docker/Forge/Cloud recipe. Laravel Cloud is one possible managed target; confirm its requirements separately.
+Dokumen ini menjelaskan cara menyiapkan paket rilis dan memasang **Jiro Web** di shared hosting cPanel (MySQL / MariaDB) maupun VPS.
 
-## Build and runtime
+## Kebutuhan Server
 
-- PHP 8.3+ with Composer platform requirements and the chosen PDO driver. Verify `composer check-platform-reqs --no-dev` on the target. PHP extensions/web-server configuration must match the production host.
-- Node/npm are needed in the build environment. The verified local toolchain is Node 24.14.1/npm 11.14.1, and the CI workflow pins Node 24. CI runs the full suite on PHP 8.3 and 8.5; the local development runtime is PHP 8.5.13 with Composer 2.11.3.
-- Preserve `composer.lock`/`package-lock.json`; never resolve newer dependencies during an ordinary release.
-- Web document root must be `public/`, not the project root. Protect `.env`, database, logs, source, and backups. Configure HTTPS and trusted proxies for the actual host.
-- Give only the runtime user needed write access to `storage/` and `bootstrap/cache/`. SQLite, if selected, requires a persistent writable database location and backup/concurrency planning. Other database engines are not yet verified.
-- Default SSR is off (`INERTIA_SSR_ENABLED=false`); `npm run build` serves a client-rendered Inertia app. Opting into SSR requires a separately tested SSR build/runtime; do not enable the flag alone.
+- PHP 8.3+ dengan ekstensi `pdo_mysql` (atau `pdo_sqlite`), `gd` (dukungan WebP/JPEG/PNG), `mbstring`, `xml`, `simplexml`, `zip`, `openssl`, `fileinfo`.
+- Database MySQL 8.0+ atau MariaDB 10.6+ (seluruh kolom indeks/unik telah dibatasi <= 190 karakter agar aman untuk `utf8mb4`).
+- Node.js 24+ dan npm hanya dibutuhkan di komputer pengembangan/CI untuk menjalankan `npm run build` sebelum membuat ZIP rilis.
 
-## Environment and persistent data
+## Membuat Paket Rilis cPanel
 
-Set `APP_ENV=production`, `APP_DEBUG=false`, correct HTTPS `APP_URL`, application/Vite names, and a secure **existing** `APP_KEY`. Generate a key only for a genuinely new app; keep it stable across releases and include it in encrypted backup management. Configure DB/session/cache/queue appropriately. On HTTPS set `SESSION_SECURE_COOKIE=true`; inspect proxy and domain settings. Never copy this development `.env`, local administrator, QA users, or database into production.
-
-Replace log mail with a real mail transport/from address and verify password-reset/verification delivery. Local log mail writes reset/verification links to logs; restrict log access. Provision the first administrator interactively with `php artisan jiro:create-admin`; do not use `--verified` without independently confirming email ownership. Public registration stays closed.
-
-## Release commands
-
-Run tests with development dependencies in CI **before** creating a no-dev release. The following sequence was checked in an isolated source copy on Windows, not on a production host:
+Jalankan pengujian penuh terlebih dahulu:
 
 ```powershell
-composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
-npm ci
-npm run build
-composer check-platform-reqs --no-dev
-php artisan migrate --force --no-interaction
-php artisan config:cache --no-interaction
-php artisan route:cache --no-interaction
-php artisan view:cache --no-interaction
-php artisan event:cache --no-interaction
+composer ci:check
 ```
 
-Set target environment before caching. Back up persistent data and review migration impact before using `--force`. Seed initial baseline roles deliberately using `php artisan db:seed --class=RolesAndPermissionsSeeder --force --no-interaction`; this synchronizes baseline role grants, so do not seed blindly on every deployment. `composer setup` is a development bootstrap, **not** a production deployment command.
+Lalu buat paket ZIP rilis di `storage/releases/`:
 
-Publish only intended artifacts; generated Wayfinder files/build assets must exist before serving. Never ship `public/hot` from development. Use atomic releases/host rollout controls and test a recovery plan. `config:cache` requires application code to use `config()`, not runtime `env()` outside config files.
+```powershell
+composer release:cpanel
+# Jika server shared hosting tidak memiliki CLI composer, sertakan vendor produksi:
+composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
+php scripts/build-cpanel-release.php --include-vendor
+```
 
-## Workers, maintenance, and release smoke checks
+Skrip secara otomatis menyertakan hasil `public/build`, menyisipkan panduan `DEPLOY-CPANEL.txt`, serta mengecualikan `node_modules`, `.git`, `tests`, `.env`, `public/hot`, `public/uploads`, dan file `*.sqlite`.
 
-Database queue is configured; supervise a queue worker if the application enqueues jobs and restart it on release (`php artisan queue:restart`). No custom scheduled jobs are included; add a supervised scheduler only when needed. Current built-in auth notifications are not asserted to require a worker. Optional public file uploads require an explicit storage strategy; don't expose private storage by default.
+## Langkah Pemasangan di cPanel
 
-Use `php artisan down` / `php artisan up` only according to the selected rollout policy. Smoke-test `/up`, login/logout, Project policies/persistence, reset/verification mail, 404/503 pages, and asset loading. `/up` is a liveness response, not a complete DB/mail readiness probe. Logs must not expose passwords/tokens to unauthorized users. Monitor errors and backup restoration. Do not claim production readiness until host-specific security, permissions, mail, data persistence, and recovery checks are performed.
+1. **Upload & Ekstrak:** Unggah arsip ZIP ke folder privat di luar `public_html` (misalnya `/home/USER/jiro-web`) lalu ekstrak.
+2. **Konfigurasi Document Root:**
+   - **Disarankan:** Arahkan Document Root domain/subdomain langsung ke `/home/USER/jiro-web/public`.
+   - **Alternatif Shared Hosting:** Salin isi `public/` ke `public_html/`, lalu ubah path `vendor/autoload.php` dan `bootstrap/app.php` di `public_html/index.php` agar mengarah ke `../jiro-web/...`.
+3. **Environment (`.env`):** Salin `.env.example` menjadi `.env`, lalu isi:
+   - `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://domain-anda.tld`
+   - `JIRO_PRESET=blog` atau `JIRO_PRESET=madrasah`
+   - `DB_CONNECTION=mysql` (atau `mariadb`) beserta host, nama database, user, dan password MySQL dari cPanel.
+   - Konfigurasi SMTP (`MAIL_*`) untuk email verifikasi dan reset password.
+   - `SESSION_SECURE_COOKIE=true` saat menggunakan HTTPS.
+4. **Migrasi & Admin Pertama:**
+   ```bash
+   php artisan key:generate --force
+   php artisan migrate --force --no-interaction
+   php artisan db:seed --class=RolesAndPermissionsSeeder --force --no-interaction
+   php artisan jiro:create-admin
+   php artisan config:cache
+   php artisan route:cache
+   php artisan view:cache
+   ```
+5. **Media Tanpa Symlink:** Media yang diunggah lewat Pustaka Media, foto stok, maupun sampul AI disimpan langsung di `public/uploads` (URL `/uploads/...`), sehingga tetap bekerja meskipun hosting menonaktifkan `symlink()`. Pastikan folder `public/uploads`, `storage/`, dan `bootstrap/cache/` memiliki izin tulis (`0755`).
+
+## Pemeriksaan Pasca-Deploy
+
+- Buka `/up` (health check), `/`, `/blog`, `/robots.txt`, `/sitemap-live.xml`, `/llms.txt`, `/llms-full.txt`.
+- Jika `JIRO_PRESET=madrasah`, pastikan `/unit`, `/guru-staf`, `/pengumuman`, `/agenda`, `/ppdb`, `/galeri`, dan `/donasi` tampil normal.
+- Masuk ke `/admin/login`, verifikasi unggah gambar/PDF di `/admin/media`, dan uji penyimpanan pengaturan di `/admin/site-settings` serta `/admin/seo`.

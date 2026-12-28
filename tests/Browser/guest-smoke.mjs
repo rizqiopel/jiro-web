@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Dependency-free HTTP smoke check for the Jiro Dashboard guest surface.
+ * Dependency-free HTTP smoke check for the Jiro Web guest surface.
  *
  * Usage:
  *   php artisan serve --host=127.0.0.1 --port=8010
@@ -18,8 +18,20 @@ const baseUrl = (
 
 const checks = [
     {
-        name: 'login page renders the sign-in form',
-        path: '/login',
+        name: 'public Blade homepage renders without Inertia bundle',
+        path: '/',
+        status: 200,
+        bodyIncludes: ['id="main-content"', 'data-preset="'],
+    },
+    {
+        name: 'admin root redirects to admin dashboard',
+        path: '/admin',
+        status: 302,
+        locationIncludes: '/admin/dashboard',
+    },
+    {
+        name: 'admin login page renders the sign-in form',
+        path: '/admin/login',
         status: 200,
         // Inertia renders client-side, so assert the page payload instead of form markup.
         bodyIncludes: ['data-page="app"', '"component":"auth\\/login"'],
@@ -30,50 +42,123 @@ const checks = [
         status: 200,
     },
     {
-        name: 'dashboard redirects guests to login',
-        path: '/dashboard',
+        name: 'dashboard redirects guests to admin login',
+        path: '/admin/dashboard',
         status: 302,
-        locationIncludes: '/login',
+        locationIncludes: '/admin/login',
     },
     {
-        name: 'projects redirects guests to login',
-        path: '/projects',
-        status: 302,
-        locationIncludes: '/login',
+        name: 'public articles archive renders Blade SSR',
+        path: '/blog',
+        status: 200,
+        bodyIncludes: ['id="main-content"', 'application/ld+json'],
     },
     {
-        name: 'users redirects guests to login',
-        path: '/users',
-        status: 302,
-        locationIncludes: '/login',
+        name: 'robots.txt exposes crawler and sitemap rules',
+        path: '/robots.txt',
+        status: 200,
+        bodyIncludes: ['User-agent: GPTBot', 'Sitemap:'],
     },
     {
-        name: 'roles redirects guests to login',
-        path: '/roles',
-        status: 302,
-        locationIncludes: '/login',
+        name: 'live XML sitemap renders valid urlset',
+        path: '/sitemap-live.xml',
+        status: 200,
+        bodyIncludes: ['<urlset', '/blog</loc>'],
     },
     {
-        name: 'activity log redirects guests to login',
-        path: '/activity-log',
-        status: 302,
-        locationIncludes: '/login',
+        name: 'llms.txt renders Markdown index for AI engines',
+        path: '/llms.txt',
+        status: 200,
+        bodyIncludes: ['/llms-full.txt'],
     },
     {
-        name: 'application settings redirects guests to login',
-        path: '/application-settings',
+        name: 'llms-full.txt renders full Markdown corpus',
+        path: '/llms-full.txt',
+        status: 200,
+        bodyIncludes: ['Canonical Home:'],
+    },
+    {
+        name: 'PWA web app manifest renders valid standalone JSON',
+        path: '/manifest.webmanifest',
+        status: 200,
+        bodyIncludes: ['"display": "standalone"'],
+    },
+    {
+        name: 'modular theme stylesheet responds with CSS',
+        path: '/theme-assets/minimal-read/theme.css',
+        status: 200,
+        bodyIncludes: ['.pub-mr-stream'],
+    },
+    {
+        name: 'themes manager redirects guests to admin login',
+        path: '/admin/themes',
         status: 302,
-        locationIncludes: '/login',
+        locationIncludes: '/admin/login',
+    },
+    {
+        name: 'SEO console redirects guests to admin login',
+        path: '/admin/seo',
+        status: 302,
+        locationIncludes: '/admin/login',
+    },
+    {
+        name: 'AI Content Studio redirects guests to admin login',
+        path: '/admin/ai-studio',
+        status: 302,
+        locationIncludes: '/admin/login',
+    },
+    {
+        name: 'posts redirects guests to admin login',
+        path: '/admin/posts',
+        status: 302,
+        locationIncludes: '/admin/login',
+    },
+    {
+        name: 'pages redirects guests to admin login',
+        path: '/admin/pages',
+        status: 302,
+        locationIncludes: '/admin/login',
+    },
+    {
+        name: 'media library redirects guests to admin login',
+        path: '/admin/media',
+        status: 302,
+        locationIncludes: '/admin/login',
+    },
+    {
+        name: 'users redirects guests to admin login',
+        path: '/admin/users',
+        status: 302,
+        locationIncludes: '/admin/login',
+    },
+    {
+        name: 'roles redirects guests to admin login',
+        path: '/admin/roles',
+        status: 302,
+        locationIncludes: '/admin/login',
+    },
+    {
+        name: 'activity log redirects guests to admin login',
+        path: '/admin/activity-log',
+        status: 302,
+        locationIncludes: '/admin/login',
+    },
+    {
+        name: 'application settings redirects guests to admin login',
+        path: '/admin/application-settings',
+        status: 302,
+        locationIncludes: '/admin/login',
     },
     {
         name: 'closed registration returns 404',
-        path: '/register',
+        path: '/admin/register',
         status: 404,
     },
     {
-        name: 'unknown route returns 404 without redirecting',
+        name: 'unknown public route returns 404 Blade error with noindex',
         path: '/this-page-does-not-exist',
         status: 404,
+        bodyIncludes: ['noindex, nofollow'],
     },
 ];
 

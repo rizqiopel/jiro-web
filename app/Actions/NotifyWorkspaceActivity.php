@@ -2,7 +2,7 @@
 
 namespace App\Actions;
 
-use App\Models\Project;
+use App\Models\Entry;
 use App\Models\User;
 use App\Notifications\WorkspaceActivity;
 use Illuminate\Database\Eloquent\Collection;
@@ -10,11 +10,19 @@ use Illuminate\Database\Eloquent\Collection;
 class NotifyWorkspaceActivity
 {
     /** @param list<string> $fields */
-    public function send(?User $actor, Project|User $subject, string $event, array $fields): void
+    public function send(?User $actor, Entry|User $subject, string $event, array $fields): void
     {
-        $notification = new WorkspaceActivity($event, $subject instanceof Project ? 'project' : 'user', $subject->id, $fields);
-        if ($subject instanceof Project) {
-            User::permission('projects.view')->where('is_active', true)->whereNotNull('email_verified_at')
+        $notification = new WorkspaceActivity(
+            $event,
+            $subject instanceof Entry ? 'entry' : 'user',
+            $subject->id,
+            $fields,
+        );
+
+        if ($subject instanceof Entry) {
+            User::permission('entries.view')
+                ->where('is_active', true)
+                ->whereNotNull('email_verified_at')
                 ->when($actor, fn ($query) => $query->whereKeyNot($actor->id))
                 ->chunkById(100, function (Collection $users) use ($notification): void {
                     foreach ($users as $user) {

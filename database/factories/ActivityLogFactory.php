@@ -20,10 +20,10 @@ class ActivityLogFactory extends Factory
     {
         return [
             'actor_id' => User::factory(),
-            'event' => 'project.created',
-            'subject_type' => 'project',
+            'event' => 'entry.created',
+            'subject_type' => 'entry',
             'subject_id' => 1,
-            'changed_fields' => ['name', 'status'],
+            'changed_fields' => ['title', 'status'],
         ];
     }
 }

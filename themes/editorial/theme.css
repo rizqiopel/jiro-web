@@ -1,0 +1,4 @@
+/* Editorial Klasik modular theme stylesheet */
+html[data-jiro-theme='editorial'] .pub-masthead {
+    border-top-width: 2px;
+}

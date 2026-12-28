@@ -12,16 +12,19 @@ class ClosedRegistrationTest extends TestCase
     public function test_public_registration_page_is_unavailable(): void
     {
         $this->get('/register')->assertNotFound();
+        $this->get('/admin/register')->assertNotFound();
     }
 
     public function test_public_registration_cannot_create_an_account(): void
     {
-        $this->post('/register', [
-            'name' => 'Uninvited User',
-            'email' => 'uninvited@example.com',
-            'password' => 'NotAnActualSecret123!',
-            'password_confirmation' => 'NotAnActualSecret123!',
-        ])->assertNotFound();
+        foreach (['/register', '/admin/register'] as $endpoint) {
+            $this->post($endpoint, [
+                'name' => 'Uninvited User',
+                'email' => 'uninvited@example.com',
+                'password' => 'NotAnActualSecret123!',
+                'password_confirmation' => 'NotAnActualSecret123!',
+            ])->assertNotFound();
+        }
 
         $this->assertDatabaseCount('users', 0);
         $this->assertGuest();

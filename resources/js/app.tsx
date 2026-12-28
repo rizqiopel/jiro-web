@@ -7,7 +7,7 @@ import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Jiro Dashboard';
+const appName = import.meta.env.VITE_APP_NAME || 'Jiro Web';
 
 void createInertiaApp({
     title: (title) => {
@@ -19,7 +19,7 @@ void createInertiaApp({
     },
     layout: (name) => {
         switch (true) {
-            case name === 'welcome' || name === 'error':
+            case name === 'error':
                 return null;
             case name.startsWith('auth/'):
                 return AuthLayout;

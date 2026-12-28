@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Actions\ResolveWorkspaceSettings;
 use App\Notifications\WorkspaceActivity;
+use App\Support\Presets\PresetManager;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Inertia\Middleware;
@@ -39,6 +40,7 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $settings = app(ResolveWorkspaceSettings::class)->current();
+        $preset = app(PresetManager::class)->current();
 
         return [
             ...parent::share($request),
@@ -47,6 +49,13 @@ class HandleInertiaRequests extends Middleware
                 'name' => $settings['name'],
                 'logo' => $settings['logo'],
                 'tagline' => $settings['tagline'] ?? '',
+            ],
+            'preset' => [
+                'key' => $preset['key'],
+                'label' => $preset['label'],
+                'status' => $preset['status'],
+                'theme' => $preset['theme'],
+                'features' => $preset['features'],
             ],
             'themeDefaults' => Arr::only($settings, ['appearance', 'accent', 'sidebar', 'radius']),
             'support' => ['email' => $settings['support_email'], 'url' => $settings['support_url'], 'version' => config('jiro.version')],

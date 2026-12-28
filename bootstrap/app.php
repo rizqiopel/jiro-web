@@ -2,9 +2,11 @@
 
 use App\Actions\ResolveWorkspaceSettings;
 use App\Http\Middleware\EnsureActiveUser;
+use App\Http\Middleware\EnsurePresetFeature;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\HandleLocale;
+use App\Support\PublicSiteData;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -22,6 +24,10 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+
+        $middleware->alias([
+            'preset.feature' => EnsurePresetFeature::class,
+        ]);
 
         $middleware->web(append: [
             EnsureActiveUser::class,
@@ -57,6 +63,17 @@ return Application::configure(basePath: dirname(__DIR__))
                 if (in_array($status, [403, 404], true)) {
                     $settings = app(ResolveWorkspaceSettings::class)->current();
                     app(HandleAppearance::class)->handle($request, fn (Request $request): Response => $response);
+                }
+
+                $isAdminOrInertia = $request->is('admin', 'admin/*') || $request->headers->has('X-Inertia');
+
+                if (! $isAdminOrInertia) {
+                    $shared = app(PublicSiteData::class)->shared(in_array($status, [403, 404], true));
+
+                    return response()->view('public.errors.error', [
+                        ...$shared,
+                        'status' => $status,
+                    ], $status);
                 }
 
                 return Inertia::render('error', [
